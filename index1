@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Informatika Zone - LMS SMA + Gemini AI</title>
+    
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+    <!-- Markdown Parser for AI responses -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* Slate 900 */
+            color: #f8fafc;
+        }
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3b82f6;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #2563eb;
+        }
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .glow-text {
+            text-shadow: 0 0 20px rgba(59, 130, 246, 0.5);
+        }
+        /* Markdown Styles */
+        .prose-ai p { margin-bottom: 0.5em; }
+        .prose-ai ul { list-style-type: disc; padding-left: 1.5em; margin-bottom: 0.5em; }
+        .prose-ai ol { list-style-type: decimal; padding-left: 1.5em; margin-bottom: 0.5em; }
+        .prose-ai strong { color: #60a5fa; font-weight: 700; }
+        .prose-ai code { background: #1e293b; padding: 0.2em 0.4em; rounded: 0.25em; font-family: 'JetBrains Mono', monospace; font-size: 0.9em; color: #fbbf24; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+        const apiKey = ""; // API Key injected by environment
+
+        // --- GEMINI API HELPER ---
+        async function callGemini(prompt) {
+            if (!apiKey) {
+                // Fallback mock response if API key is missing (for demo purposes if run locally without env)
+                return "Simulasi AI: Harap hubungkan API Key Gemini untuk melihat respon cerdas yang sebenarnya.";
+            }
+
+            try {
+                const response = await fetch(
+                    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ 
+                            contents: [{ parts: [{ text: prompt }] }] 
+                        })
+                    }
+                );
+                
+                if (!response.ok) throw new Error("Gagal menghubungi server AI");
+
+                const data = await response.json();
+                return data.candidates?.[0]?.content?.parts?.[0]?.text || "Maaf, saya tidak dapat menjawab saat ini.";
+            } catch (error) {
+                console.error("AI Error:", error);
+                return "Maaf, terjadi kesalahan koneksi dengan Pak Guru AI. Coba lagi nanti ya!";
+            }
+        }
+
+        // --- MOCK DATA ---
+        const initialData = {
+            subjects: [
+                {
+                    id: 1,
+                    class: 10,
+                    title: "Berpikir Komputasional",
+                    icon: "BrainCircuit",
+                    description: "Pondasi pemecahan masalah dengan logika komputer.",
+                    color: "text-purple-400",
+                    bg: "bg-purple-900/30",
+                    chapters: [
+                        {
+                            id: "c1",
+                            title: "Bab 1: Algoritma Dasar",
+                            materials: [
+                                { id: "m1", title: "Pengenalan Algoritma", type: "video", content: "https://www.youtube.com/embed/dQw4w9WgXcQ" }, 
+                                { id: "m2", title: "Flowchart vs Pseudocode", type: "text", content: "Flowchart adalah diagram alir yang menggunakan simbol-simbol standar (seperti persegi panjang untuk proses, belah ketupat untuk keputusan) untuk menggambarkan langkah-langkah algoritma secara visual. Sedangkan Pseudocode adalah deskripsi tingkat tinggi dari algoritma pemrograman komputer yang menggunakan konvensi struktural dari bahasa pemrograman, namun ditujukan untuk dibaca oleh manusia daripada oleh mesin." }
+                            ]
+                        },
+                        {
+                            id: "c2",
+                            title: "Bab 2: Pencarian & Pengurutan",
+                            materials: [
+                                { id: "m3", title: "Binary Search Implementation", type: "code", content: "def binary_search(arr, x):\n    low = 0\n    high = len(arr) - 1\n    mid = 0\n\n    while low <= high:\n        mid = (high + low) // 2\n        # Jika x lebih besar, abaikan bagian kiri\n        if arr[mid] < x:\n            low = mid + 1\n        # Jika x lebih kecil, abaikan bagian kanan\n        elif arr[mid] > x:\n            high = mid - 1\n        # x ada di tengah\n        else:\n            return mid\n    return -1" }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    id: 2,
+                    class: 10,
+                    title: "Teknologi Informasi & Komunikasi",
+                    icon: "Laptop",
+                    description: "Integrasi aplikasi perkantoran dan fitur lanjut.",
+                    color: "text-blue-400",
+                    bg: "bg-blue-900/30",
+                    chapters: []
+                },
+                {
+                    id: 3,
+                    class: 11,
+                    title: "Jaringan Komputer & Internet",
+                    icon: "Globe",
+                    description: "Topologi, OSI Layer, dan keamanan jaringan.",
+                    color: "text-cyan-400",
+                    bg: "bg-cyan-900/30",
+                    chapters: [
+                        {
+                            id: "c3",
+                            title: "Bab 1: Topologi Jaringan",
+                            materials: [
+                                { id: "m4", title: "Simulasi Packet Tracer", type: "video", content: "" }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    id: 4,
+                    class: 11,
+                    title: "Pengembangan Web (HTML/CSS)",
+                    icon: "Code",
+                    description: "Membuat website statis yang estetis.",
+                    color: "text-emerald-400",
+                    bg: "bg-emerald-900/30",
+                    chapters: []
+                }
+            ]
+        };
+
+        // --- ICONS COMPONENT (FIXED) ---
+        // Changed to use dangerouslySetInnerHTML to prevent React/DOM conflicts
+        const Icon = ({ name, size = 24, className }) => {
+            // Check if Lucide is loaded and icon exists
+            if (!window.lucide || !window.lucide.icons || !window.lucide.icons[name]) {
+                return null;
+            }
+
+            try {
+                // Generate SVG string safely
+                // Use 'class' attribute instead of 'className' for the raw SVG generation
+                const svgMarkup = window.lucide.icons[name].toSvg({
+                    class: className,
+                    width: size,
+                    height: size
+                });
+
+                return (
+                    <span 
+                        dangerouslySetInnerHTML={{ __html: svgMarkup }} 
+                        style={{ display: 'inline-flex', alignItems: 'center' }} 
+                    />
+                );
+            } catch (e) {
+                console.warn(`Failed to render icon: ${name}`, e);
+                return null;
+            }
+        };
+
+        // --- AI RESULT CARD COMPONENT ---
+        const AIResultCard = ({ title, content, isLoading, onClose }) => {
+            if (!content && !isLoading) return null;
+
+            return (
+                <div className="mt-6 bg-gradient-to-r from-slate-900 to-indigo-950 rounded-xl border border-indigo-500/30 overflow-hidden shadow-lg animate-fade-in-up">
+                    <div className="bg-indigo-900/30 px-4 py-3 flex justify-between items-center border-b border-indigo-500/20">
+                        <div className="flex items-center gap-2">
+                            <Icon name="Sparkles" size={18} className="text-yellow-400" />
+                            <h4 className="font-bold text-indigo-200 text-sm">{title}</h4>
+                        </div>
+                        <button onClick={onClose} className="text-indigo-300 hover:text-white">
+                            <Icon name="X" size={16} />
+                        </button>
+                    </div>
+                    <div className="p-5">
+                        {isLoading ? (
+                            <div className="flex flex-col items-center justify-center py-4 space-y-3">
+                                <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+                                <p className="text-sm text-indigo-300 animate-pulse">Sedang berpikir...</p>
+                            </div>
+                        ) : (
+                            <div 
+                                className="prose-ai text-slate-300 text-sm leading-relaxed"
+                                dangerouslySetInnerHTML={{ __html: marked.parse(content) }}
+                            />
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // --- COMPONENTS ---
+
+        const Navbar = ({ activeTab, setActiveTab, isAdmin }) => (
+            <nav className="border-b border-slate-700 bg-slate-900/90 sticky top-0 z-50 backdrop-blur-md">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div className="flex items-center justify-between h-16">
+                        <div className="flex items-center gap-2 cursor-pointer" onClick={() => setActiveTab('home')}>
+                            <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                                <Icon name="Terminal" size={20} className="text-white" />
+                            </div>
+                            <span className="font-bold text-xl tracking-tight text-white">Info<span className="text-blue-500">Zone</span></span>
+                        </div>
+                        <div className="hidden md:block">
+                            <div className="ml-10 flex items-baseline space-x-4">
+                                {['Mata Pelajaran', 'Tentang', 'Bantuan'].map((item) => (
+                                    <button
+                                        key={item}
+                                        onClick={() => setActiveTab(item)}
+                                        className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                                            activeTab === item 
+                                            ? 'bg-slate-800 text-blue-400 border border-slate-700' 
+                                            : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                                        }`}
+                                    >
+                                        {item}
+                                    </button>
+                                ))}
+                                {isAdmin && (
+                                     <button
+                                        onClick={() => setActiveTab('Admin')}
+                                        className="px-3 py-2 rounded-md text-sm font-medium text-red-400 bg-red-900/20 border border-red-900 hover:bg-red-900/40"
+                                    >
+                                        Mode Guru
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                        <div className="md:hidden">
+                            <Icon name="Menu" className="text-white" />
+                        </div>
+                    </div>
+                </div>
+            </nav>
+        );
+
+        const Hero = ({ setActiveTab }) => (
+            <div className="relative overflow-hidden bg-slate-900 py-16 sm:py-24">
+                <div className="absolute top-0 left-0 w-full h-full overflow-hidden z-0">
+                    <div className="absolute w-96 h-96 bg-blue-600/20 rounded-full blur-3xl -top-20 -left-20"></div>
+                    <div className="absolute w-96 h-96 bg-purple-600/20 rounded-full blur-3xl bottom-0 right-0"></div>
+                </div>
+                <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-900/50 border border-indigo-500/30 text-indigo-300 text-xs font-semibold uppercase tracking-wide mb-6">
+                        <Icon name="Sparkles" size={14} className="text-yellow-400" /> Didukung oleh Gemini AI
+                    </div>
+                    <h1 className="text-4xl sm:text-6xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500 mb-6 glow-text">
+                        Masa Depan Dimulai<br/>Dari Satu Baris Kode
+                    </h1>
+                    <p className="mt-4 text-xl text-slate-400 max-w-2xl mx-auto mb-8">
+                        Platform pembelajaran Informatika interaktif dengan <strong>Asisten AI Cerdas</strong>. 
+                        Pelajari Coding, Jaringan, dan Logika dengan bantuan instan.
+                    </p>
+                    <div className="flex justify-center gap-4">
+                        <button 
+                            onClick={() => setActiveTab('Mata Pelajaran')}
+                            className="px-8 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-full font-bold shadow-lg shadow-blue-500/30 transition-all transform hover:scale-105 flex items-center gap-2">
+                            <Icon name="Rocket" size={20} /> Mulai Belajar
+                        </button>
+                        <button 
+                            onClick={() => setActiveTab('Tentang')}
+                            className="px-8 py-3 bg-slate-800 hover:bg-slate-700 text-white rounded-full font-bold border border-slate-600 transition-all">
+                            Pelajari Lebih Lanjut
+                        </button>
+                    </div>
+                </div>
+            </div>
+        );
+
+        const MaterialDetail = ({ subject, onBack }) => {
+            const [activeChapter, setActiveChapter] = useState(null);
+            const [viewMaterial, setViewMaterial] = useState(null);
+            
+            // AI States
+            const [aiLoading, setAiLoading] = useState(false);
+            const [aiResponse, setAiResponse] = useState(null);
+            const [aiMode, setAiMode] = useState(null); // 'explain', 'summarize', 'quiz'
+
+            const handleAskAI = async (mode, content) => {
+                setAiLoading(true);
+                setAiMode(mode);
+                setAiResponse(null); // Clear previous
+
+                let prompt = "";
+                if (mode === 'explain') {
+                    prompt = `Sebagai guru informatika SMA yang asik, jelaskan kode program berikut ini baris demi baris dengan bahasa yang mudah dimengerti pemula. Berikan analogi sederhana jika perlu:\n\n${content}`;
+                } else if (mode === 'summarize') {
+                    prompt = `Buatlah ringkasan singkat dan padat (bullet points) dari materi berikut untuk siswa SMA agar mudah dihafal:\n\n${content}`;
+                } else if (mode === 'quiz') {
+                    prompt = `Buatkan satu soal kuis pilihan ganda (Multiple Choice) yang menantang tapi seru berdasarkan topik "${content}". \nFormat output markdown:\n**Pertanyaan:** [Pertanyaan]\n\nA) [Pilihan A]\nB) [Pilihan B]\nC) [Pilihan C]\nD) [Pilihan D]\n\n**Jawaban Benar:** [Huruf]\n**Penjelasan:** [Penjelasan singkat kenapa jawaban itu benar]`;
+                }
+
+                const result = await callGemini(prompt);
+                setAiResponse(result);
+                setAiLoading(false);
+            };
+
+            // Reset AI panel when material changes
+            useEffect(() => {
+                setAiResponse(null);
+                setAiMode(null);
+            }, [viewMaterial]);
+
+            if (viewMaterial) {
+                return (
+                    <div className="max-w-4xl mx-auto px-4 py-8">
+                        <button onClick={() => setViewMaterial(null)} className="mb-6 flex items-center text-slate-400 hover:text-white transition-colors">
+                            <Icon name="ArrowLeft" size={20} className="mr-2" /> Kembali ke Bab
+                        </button>
+                        <div className="bg-slate-800 rounded-2xl p-8 border border-slate-700 shadow-2xl relative">
+                            <div className="flex items-center gap-3 mb-6 border-b border-slate-700 pb-4">
+                                <div className={`p-2 rounded-lg ${subject.bg}`}>
+                                    <Icon name={viewMaterial.type === 'video' ? 'Play' : viewMaterial.type === 'code' ? 'Code' : 'FileText'} className={subject.color} />
+                                </div>
+                                <h2 className="text-2xl font-bold text-white flex-1">{viewMaterial.title}</h2>
+                                
+                                {/* AI Action Buttons based on content type */}
+                                {viewMaterial.type === 'code' && (
+                                    <button 
+                                        onClick={() => handleAskAI('explain', viewMaterial.content)}
+                                        className="flex items-center gap-2 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-full transition-all shadow-lg shadow-indigo-500/20 border border-indigo-400/50"
+                                    >
+                                        <Icon name="Sparkles" size={14} /> Jelaskan Kode
+                                    </button>
+                                )}
+                                {viewMaterial.type === 'text' && (
+                                    <button 
+                                        onClick={() => handleAskAI('summarize', viewMaterial.content)}
+                                        className="flex items-center gap-2 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-full transition-all shadow-lg shadow-indigo-500/20 border border-indigo-400/50"
+                                    >
+                                        <Icon name="Sparkles" size={14} /> Ringkas Materi
+                                    </button>
+                                )}
+                                <button 
+                                    onClick={() => handleAskAI('quiz', viewMaterial.title)}
+                                    className="flex items-center gap-2 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-full transition-all shadow-lg shadow-emerald-500/20 border border-emerald-400/50"
+                                >
+                                    <Icon name="BrainCircuit" size={14} /> Tes Pemahaman
+                                </button>
+                            </div>
+                            
+                            {/* AI Panel Injection */}
+                            {(aiLoading || aiResponse) && (
+                                <div className="mb-6">
+                                    <AIResultCard 
+                                        title={aiMode === 'explain' ? 'Penjelasan AI' : aiMode === 'summarize' ? 'Ringkasan Materi' : 'Tantangan Kuis'}
+                                        content={aiResponse}
+                                        isLoading={aiLoading}
+                                        onClose={() => { setAiResponse(null); setAiLoading(false); }}
+                                    />
+                                </div>
+                            )}
+
+                            <div className="prose prose-invert max-w-none">
+                                {viewMaterial.type === 'video' ? (
+                                    <div className="aspect-w-16 aspect-h-9 bg-black rounded-xl flex items-center justify-center border border-slate-700 mb-4 h-96 relative overflow-hidden group">
+                                        <div className="text-center">
+                                            <Icon name="PlayCircle" size={64} className="text-slate-600 mx-auto mb-2 group-hover:text-red-500 transition-colors" />
+                                            <p className="text-slate-500">Video Player Placeholder (YouTube Embed)</p>
+                                        </div>
+                                    </div>
+                                ) : viewMaterial.type === 'code' ? (
+                                    <div className="bg-[#1e1e1e] p-4 rounded-lg border border-slate-700 font-mono text-sm overflow-x-auto text-green-400 shadow-inner">
+                                        <pre>{viewMaterial.content}</pre>
+                                    </div>
+                                ) : (
+                                    <div className="bg-slate-700/30 p-6 rounded-xl border border-slate-700/50 text-slate-300 leading-relaxed">
+                                        {viewMaterial.content}
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="mt-8 flex justify-end">
+                                <button onClick={() => setViewMaterial(null)} className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors">
+                                    Tandai Selesai
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )
+            }
+
+            return (
+                <div className="max-w-6xl mx-auto px-4 py-8">
+                    <button onClick={onBack} className="mb-6 flex items-center text-slate-400 hover:text-white transition-colors">
+                        <Icon name="ArrowLeft" size={20} className="mr-2" /> Kembali ke Daftar Mapel
+                    </button>
+
+                    <div className="flex items-center gap-4 mb-8">
+                        <div className={`p-4 rounded-2xl ${subject.bg}`}>
+                            <Icon name={subject.icon} size={40} className={subject.color} />
+                        </div>
+                        <div>
+                            <h1 className="text-3xl font-bold text-white">{subject.title}</h1>
+                            <p className="text-slate-400 mt-1">Kelas {subject.class} SMA</p>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        {/* Sidebar Progress (Mockup) */}
+                        <div className="lg:col-span-1 space-y-6">
+                            <div className="bg-slate-800 rounded-xl p-6 border border-slate-700">
+                                <h3 className="text-lg font-bold text-white mb-4">Progres Belajar</h3>
+                                <div className="w-full bg-slate-700 rounded-full h-2.5 mb-2">
+                                    <div className="bg-blue-600 h-2.5 rounded-full" style={{width: '35%'}}></div>
+                                </div>
+                                <p className="text-sm text-slate-400 flex justify-between">
+                                    <span>35% Selesai</span>
+                                    <span>2/6 Bab</span>
+                                </p>
+                            </div>
+                            <div className="bg-blue-900/20 border border-blue-900/50 rounded-xl p-6 relative overflow-hidden">
+                                <div className="absolute top-0 right-0 p-4 opacity-10">
+                                    <Icon name="Bot" size={100} />
+                                </div>
+                                <h3 className="text-lg font-bold text-blue-400 mb-2">Tanya Pak Guru AI</h3>
+                                <p className="text-sm text-slate-300 mb-4">Bingung dengan materi? AI siap membantu membuatkan soal latihan atau menjelaskan konsep.</p>
+                                <div className="p-3 bg-slate-900/50 rounded border border-blue-500/20 text-xs text-slate-400 italic">
+                                    "Coba buka salah satu materi untuk menggunakan fitur AI!"
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Chapter List */}
+                        <div className="lg:col-span-2 space-y-4">
+                            {subject.chapters.length === 0 ? (
+                                <div className="text-center py-12 bg-slate-800/50 rounded-xl border border-dashed border-slate-700">
+                                    <Icon name="Construction" size={48} className="mx-auto text-slate-600 mb-3" />
+                                    <p className="text-slate-400">Materi belum tersedia untuk mata pelajaran ini.</p>
+                                </div>
+                            ) : (
+                                subject.chapters.map((chapter) => (
+                                    <div key={chapter.id} className="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden">
+                                        <button 
+                                            onClick={() => setActiveChapter(activeChapter === chapter.id ? null : chapter.id)}
+                                            className="w-full flex items-center justify-between p-5 hover:bg-slate-750 transition-colors"
+                                        >
+                                            <div className="flex items-center gap-3">
+                                                <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-slate-300 font-bold text-sm">
+                                                    {chapter.id.replace('c','')}
+                                                </div>
+                                                <span className="font-semibold text-lg text-white">{chapter.title}</span>
+                                            </div>
+                                            <Icon name={activeChapter === chapter.id ? "ChevronUp" : "ChevronDown"} className="text-slate-500" />
+                                        </button>
+                                        
+                                        {activeChapter === chapter.id && (
+                                            <div className="border-t border-slate-700 bg-slate-900/50 p-4 space-y-2">
+                                                {chapter.materials.map((material) => (
+                                                    <div 
+                                                        key={material.id}
+                                                        onClick={() => setViewMaterial(material)}
+                                                        className="flex items-center justify-between p-3 rounded-lg hover:bg-slate-800 cursor-pointer group transition-colors"
+                                                    >
+                                                        <div className="flex items-center gap-3">
+                                                            <Icon 
+                                                                name={material.type === 'video' ? 'PlayCircle' : material.type === 'code' ? 'Code' : 'FileText'} 
+                                                                size={18} 
+                                                                className={material.type === 'video' ? 'text-red-400' : material.type === 'code' ? 'text-green-400' : 'text-blue-400'} 
+                                                            />
+                                                            <span className="text-slate-300 group-hover:text-white text-sm">{material.title}</span>
+                                                        </div>
+                                                        <span className="text-xs text-slate-600 bg-slate-900 px-2 py-1 rounded border border-slate-800 uppercase tracking-wider flex items-center gap-1">
+                                                            {material.type}
+                                                        </span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const SubjectCard = ({ subject, onClick }) => (
+            <div 
+                onClick={onClick}
+                className="group relative bg-slate-800 border border-slate-700 rounded-2xl p-6 cursor-pointer hover:border-blue-500/50 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-blue-900/20"
+            >
+                <div className={`w-12 h-12 rounded-xl ${subject.bg} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform`}>
+                    <Icon name={subject.icon} className={subject.color} size={28} />
+                </div>
+                <div className="absolute top-6 right-6">
+                    <span className="text-xs font-mono py-1 px-2 rounded bg-slate-900 text-slate-400 border border-slate-700">
+                        Kls {subject.class}
+                    </span>
+                </div>
+                <h3 className="text-xl font-bold text-white mb-2 group-hover:text-blue-400 transition-colors">{subject.title}</h3>
+                <p className="text-slate-400 text-sm mb-4 line-clamp-2">{subject.description}</p>
+                <div className="flex items-center text-blue-500 text-sm font-medium opacity-0 group-hover:opacity-100 transition-opacity transform translate-y-2 group-hover:translate-y-0">
+                    Akses Materi <Icon name="ArrowRight" size={16} className="ml-1" />
+                </div>
+            </div>
+        );
+
+        const AboutPage = () => (
+            <div className="max-w-4xl mx-auto px-4 py-12">
+                <div className="bg-slate-800 rounded-2xl p-8 border border-slate-700 text-center relative overflow-hidden">
+                    <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-500 to-purple-500"></div>
+                    <div className="w-24 h-24 bg-slate-700 rounded-full mx-auto mb-6 flex items-center justify-center border-4 border-slate-600">
+                        <Icon name="User" size={40} className="text-slate-400" />
+                    </div>
+                    <h2 className="text-3xl font-bold text-white mb-2">Tentang Pengajar</h2>
+                    <p className="text-blue-400 font-medium mb-6">Guru Informatika SMA</p>
+                    <p className="text-slate-300 leading-relaxed mb-8 max-w-2xl mx-auto">
+                        Selamat datang di Informatika Zone! Saya berdedikasi untuk membawa dunia teknologi ke dalam kelas dengan cara yang menyenangkan. 
+                        Website ini dibuat untuk memfasilitasi siswa Kelas 10 dan 11 dalam memahami konsep digital, mulai dari algoritma hingga etika digital.
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
+                        <div className="p-4 bg-slate-900/50 rounded-lg border border-slate-700">
+                            <Icon name="Award" className="text-yellow-500 mb-2" />
+                            <h4 className="font-bold text-white">Sertifikasi</h4>
+                            <p className="text-xs text-slate-400">Google Educator Lvl 1</p>
+                        </div>
+                        <div className="p-4 bg-slate-900/50 rounded-lg border border-slate-700">
+                            <Icon name="BookOpen" className="text-blue-500 mb-2" />
+                            <h4 className="font-bold text-white">Kurikulum</h4>
+                            <p className="text-xs text-slate-400">Merdeka Belajar</p>
+                        </div>
+                        <div className="p-4 bg-slate-900/50 rounded-lg border border-slate-700">
+                            <Icon name="Sparkles" className="text-purple-500 mb-2" />
+                            <h4 className="font-bold text-white">Teknologi</h4>
+                            <p className="text-xs text-slate-400">Powered by Gemini AI</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+
+        const HelpPage = () => (
+            <div className="max-w-3xl mx-auto px-4 py-12">
+                <h2 className="text-3xl font-bold text-white mb-8 text-center">Pusat Bantuan</h2>
+                <div className="space-y-4">
+                    {[
+                        { q: "Apa itu fitur AI di dalam materi?", a: "Terdapat tombol 'Sparkles' di dalam materi. Klik untuk meminta AI menjelaskan kode, meringkas teks, atau membuat kuis dadakan." },
+                        { q: "Bagaimana cara mengakses materi?", a: "Pilih menu 'Mata Pelajaran', klik kartu kelas yang sesuai, lalu pilih Bab yang ingin dipelajari." },
+                        { q: "Apakah saya bisa mendownload materi?", a: "Beberapa materi PDF dapat didownload, namun video hanya dapat ditonton secara streaming." },
+                        { q: "Saya lupa password akun saya.", a: "Hubungi admin atau guru piket di ruang guru untuk reset password." }
+                    ].map((faq, idx) => (
+                        <div key={idx} className="bg-slate-800 p-6 rounded-xl border border-slate-700 hover:border-blue-500/30 transition-colors">
+                            <h3 className="font-bold text-lg text-white mb-2 flex items-start gap-2">
+                                <Icon name="HelpCircle" size={20} className="text-blue-500 mt-1 shrink-0" /> {faq.q}
+                            </h3>
+                            <p className="text-slate-400 ml-7">{faq.a}</p>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        );
+
+        const AdminPanel = ({ subjects }) => (
+            <div className="max-w-6xl mx-auto px-4 py-8">
+                <div className="flex justify-between items-center mb-8">
+                    <div>
+                        <h2 className="text-2xl font-bold text-white">Dashboard Admin</h2>
+                        <p className="text-slate-400 text-sm">Kelola konten pelajaran dan siswa.</p>
+                    </div>
+                    <button className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg flex items-center gap-2 text-sm font-medium">
+                        <Icon name="Plus" size={16} /> Tambah Mapel
+                    </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                    <div className="bg-slate-800 p-5 rounded-xl border border-slate-700">
+                        <div className="text-slate-400 text-sm mb-1">Total Siswa</div>
+                        <div className="text-3xl font-bold text-white">124</div>
+                    </div>
+                    <div className="bg-slate-800 p-5 rounded-xl border border-slate-700">
+                        <div className="text-slate-400 text-sm mb-1">Materi Aktif</div>
+                        <div className="text-3xl font-bold text-white">42</div>
+                    </div>
+                    <div className="bg-slate-800 p-5 rounded-xl border border-slate-700">
+                        <div className="text-slate-400 text-sm mb-1">Request AI Hari Ini</div>
+                        <div className="text-3xl font-bold text-purple-400">18</div>
+                    </div>
+                    <div className="bg-slate-800 p-5 rounded-xl border border-slate-700">
+                        <div className="text-slate-400 text-sm mb-1">Status Server</div>
+                        <div className="text-emerald-400 font-bold flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div> Online</div>
+                    </div>
+                </div>
+
+                <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
+                    <div className="px-6 py-4 border-b border-slate-700 bg-slate-900/50 flex justify-between items-center">
+                        <h3 className="font-bold text-white">Daftar Mata Pelajaran</h3>
+                        <div className="relative">
+                            <input type="text" placeholder="Cari..." className="bg-slate-900 border border-slate-700 rounded-lg py-1 px-3 text-sm text-slate-300 focus:outline-none focus:border-blue-500" />
+                        </div>
+                    </div>
+                    <table className="w-full text-left text-sm text-slate-400">
+                        <thead className="bg-slate-900/30 text-slate-200 uppercase font-medium">
+                            <tr>
+                                <th className="px-6 py-3">ID</th>
+                                <th className="px-6 py-3">Nama Mapel</th>
+                                <th className="px-6 py-3">Kelas</th>
+                                <th className="px-6 py-3">Jml Bab</th>
+                                <th className="px-6 py-3">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-700">
+                            {subjects.map(s => (
+                                <tr key={s.id} className="hover:bg-slate-700/30">
+                                    <td className="px-6 py-4">#{s.id}</td>
+                                    <td className="px-6 py-4 font-medium text-white">{s.title}</td>
+                                    <td className="px-6 py-4"><span className="bg-slate-700 text-slate-300 px-2 py-1 rounded text-xs">Kelas {s.class}</span></td>
+                                    <td className="px-6 py-4">{s.chapters.length}</td>
+                                    <td className="px-6 py-4 flex gap-2">
+                                        <button className="text-blue-400 hover:text-blue-300"><Icon name="Edit2" size={16} /></button>
+                                        <button className="text-red-400 hover:text-red-300"><Icon name="Trash" size={16} /></button>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        );
+
+        // --- MAIN APP ---
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('home'); // home, Mata Pelajaran, Tentang, Bantuan, Admin
+            const [selectedSubject, setSelectedSubject] = useState(null);
+            const [isAdmin, setIsAdmin] = useState(false);
+
+            // Removed conflicting useEffect for creating icons globally
+            // Logic moved to individual Icon component
+
+            const handleSubjectClick = (subject) => {
+                setSelectedSubject(subject);
+                setActiveTab('subject-detail');
+            };
+
+            const toggleAdmin = () => setIsAdmin(!isAdmin);
+
+            const renderContent = () => {
+                if (activeTab === 'subject-detail' && selectedSubject) {
+                    return <MaterialDetail subject={selectedSubject} onBack={() => setActiveTab('Mata Pelajaran')} />;
+                }
+
+                switch(activeTab) {
+                    case 'home':
+                        return <Hero setActiveTab={setActiveTab} />;
+                    case 'Mata Pelajaran':
+                        return (
+                            <div className="max-w-7xl mx-auto px-4 py-12">
+                                <div className="flex flex-col md:flex-row justify-between items-end mb-8 border-b border-slate-800 pb-4">
+                                    <div>
+                                        <h2 className="text-3xl font-bold text-white mb-2">Mata Pelajaran</h2>
+                                        <p className="text-slate-400">Pilih modul pembelajaran sesuai kelasmu.</p>
+                                    </div>
+                                    <div className="flex gap-2 mt-4 md:mt-0">
+                                        <button className="px-4 py-1.5 rounded-full bg-blue-600 text-white text-sm font-medium">Semua</button>
+                                        <button className="px-4 py-1.5 rounded-full bg-slate-800 text-slate-400 hover:text-white border border-slate-700 text-sm">Kelas 10</button>
+                                        <button className="px-4 py-1.5 rounded-full bg-slate-800 text-slate-400 hover:text-white border border-slate-700 text-sm">Kelas 11</button>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                    {initialData.subjects.map(subject => (
+                                        <SubjectCard key={subject.id} subject={subject} onClick={() => handleSubjectClick(subject)} />
+                                    ))}
+                                </div>
+                            </div>
+                        );
+                    case 'Tentang':
+                        return <AboutPage />;
+                    case 'Bantuan':
+                        return <HelpPage />;
+                    case 'Admin':
+                        return isAdmin ? <AdminPanel subjects={initialData.subjects} /> : (
+                            <div className="flex items-center justify-center min-h-[60vh]">
+                                <div className="bg-slate-800 p-8 rounded-2xl border border-slate-700 text-center max-w-md w-full shadow-2xl">
+                                    <Icon name="Lock" size={48} className="mx-auto text-red-500 mb-4" />
+                                    <h2 className="text-2xl font-bold text-white mb-2">Akses Terbatas</h2>
+                                    <p className="text-slate-400 mb-6">Area ini khusus untuk Guru/Admin.</p>
+                                    <button onClick={toggleAdmin} className="w-full py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition-colors font-mono">
+                                        [Simulasi Login]
+                                    </button>
+                                </div>
+                            </div>
+                        );
+                    default:
+                        return <Hero setActiveTab={setActiveTab} />;
+                }
+            };
+
+            return (
+                <div className="min-h-screen bg-[#0f172a] text-slate-200 selection:bg-blue-500 selection:text-white">
+                    <Navbar activeTab={activeTab === 'subject-detail' ? 'Mata Pelajaran' : activeTab} setActiveTab={setActiveTab} isAdmin={true} />
+                    <main className="fade-in">
+                        {renderContent()}
+                    </main>
+                    <footer className="bg-slate-900 border-t border-slate-800 py-8 mt-12">
+                        <div className="max-w-7xl mx-auto px-4 text-center">
+                            <div className="flex justify-center items-center gap-2 mb-4">
+                                <Icon name="Code2" className="text-slate-600" />
+                            </div>
+                            <p className="text-slate-500 text-sm">
+                                &copy; 2024 Informatika Zone. Dibuat untuk Pendidikan Indonesia.
+                            </p>
+                            <p className="text-slate-600 text-xs mt-2 font-mono">v2.0.1 with Stable Icons</p>
+                        </div>
+                    </footer>
+                    <div className="fixed bottom-4 right-4 z-50">
+                        <button 
+                            onClick={() => toggleAdmin()}
+                            className="bg-slate-800 p-2 rounded-full border border-slate-700 text-xs text-slate-500 hover:text-white shadow-lg opacity-50 hover:opacity-100 transition-opacity"
+                            title="Toggle Admin Access State"
+                        >
+                            <Icon name="Shield" size={16} />
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
